@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Check a part · {{ name }}{% endblock %}
+{% block body %}
+<h1>Check a part</h1>
+<p class="sub">The rules the rebuilt module applies on <em>every</em> write, asked without writing
+anything. Paste a sequence; it says what each enzyme would release and what it would refuse.</p>
+<form class="check" id="check">
+    <label>Sequence<textarea name="sequence" rows="6" placeholder="GGAG…CGCT, or a whole plasmid to see what is released"></textarea></label>
+    <div class="row">
+        <label>5′ overhang<input name="overhang_5prime" maxlength="4" placeholder="GGAG" class="mono"></label>
+        <label>3′ overhang<input name="overhang_3prime" maxlength="4" placeholder="CGCT" class="mono"></label>
+        <label>Part type<select name="part_type">
+            <option value="">—</option>
+            <option value="NonCodingPromoter">Promoter</option>
+            <option value="Coding">Coding</option>
+            <option value="NonCodingTerminator">Terminator</option>
+            <option value="NonCodingIntron">Intron</option>
+            <option value="NonCodingOther">Other</option>
+            <option value="ExpressionCassette">Transcription unit (L1)</option>
+        </select></label>
+    </div>
+    <button class="tt-btn" type="submit">Check</button>
+</form>
+<section class="card" id="result" hidden></section>
+<script src="{{ request.script_root }}/static/js/check.js?v={{ version }}"></script>
+{% endblock %}

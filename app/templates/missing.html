@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not yours · {{ name }}{% endblock %}
+{% block body %}
+<h1>You cannot see that record</h1>
+<p class="sub">{{ reason }}.</p>
+<p>A part, backbone or construct belongs to the labs of whoever added it, and is seen by its chair
+group, by the chair groups that group shares its library with, and by everyone when it is a
+reference kit. <a href="{{ request.script_root }}/about">How the rule works</a> ·
+<a href="{{ request.script_root }}/">back to the library</a></p>
+{% endblock %}

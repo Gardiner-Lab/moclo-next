@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ record.name }} · {{ name }}{% endblock %}
+{% block body %}
+<nav class="crumbs"><a href="{{ request.script_root }}/">Library</a> › {{ record.type_label }}</nav>
+<h1>{{ record.name }}</h1>
+<p class="sub">
+    <span class="tag" style="--tag: {{ record.colour }}">{{ record.type_label }}</span>
+    Level {{ record.level }} · {{ record.length }} bp ·
+    added by {{ record.shown_owner or 'unknown' }}{% if record.lab %} ({{ record.lab }}){% endif %}
+    · you see it because it is <strong>{{ record.visible_because }}</strong>
+</p>
+
+{% if record.problems %}
+<section class="card bad">
+    <h2>This record breaks the rules</h2>
+    <ul>{% for problem in record.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+    <p class="note">The rebuilt module checks these on every write, not only at upload — which is how
+    parts holding a whole plasmid, and guide modules declaring the oligo's overhangs, were found.</p>
+</section>
+{% endif %}
+
+<section class="card">
+    <h2>{% if record.kind == 'part' %}The part{% else %}What it is made of{% endif %}</h2>
+    <div class="drawing">{{ drawing | safe }}</div>
+    {% if record.made_of %}
+    <ol class="made-of">
+        {% for piece in record.made_of %}
+        <li>
+            {% if piece.visible_because != 'not yours' %}<a href="{{ request.script_root }}/{{ piece.kind }}/{{ piece.id }}">{{ piece.name }}</a>
+            {% else %}<span class="muted">{{ piece.name }}</span>{% endif %}
+            <span class="mono small">{{ piece.overhang_5prime }}{% if piece.overhang_3prime %} → {{ piece.overhang_3prime }}{% endif %}</span>
+        </li>
+        {% endfor %}
+    </ol>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Type IIS sites</h2>
+    <div class="drawing">{{ sites | safe }}</div>
+    <ul class="inline">
+        {% for enzyme, count in record.sites.items() %}
+        <li><strong>{{ enzyme }}</strong> {{ count }}</li>
+        {% endfor %}
+    </ul>
+    <p class="note">A part is the fragment its enzyme releases, overhangs included. Sites inside a part
+    at the level above it would cut it to pieces in the next reaction.</p>
+</section>
+
+{% if joins %}
+<section class="card">
+    <h2>What it joins to</h2>
+    <div class="joins">
+        <div>
+            <h3>Before it <span class="muted small">(their 3′ is {{ record.overhang_5prime }})</span></h3>
+            {% if joins.before %}<ul>{% for r in joins.before %}<li><a href="{{ request.script_root }}/part/{{ r.id }}">{{ r.name }}</a> <span class="muted small">{{ r.type_label }}</span></li>{% endfor %}</ul>
+            {% else %}<p class="muted">Nothing in your library ends on {{ record.overhang_5prime }}.</p>{% endif %}
+        </div>
+        <div>
+            <h3>After it <span class="muted small">(their 5′ is {{ record.overhang_3prime }})</span></h3>
+            {% if joins.after %}<ul>{% for r in joins.after %}<li><a href="{{ request.script_root }}/part/{{ r.id }}">{{ r.name }}</a> <span class="muted small">{{ r.type_label }}</span></li>{% endfor %}</ul>
+            {% else %}<p class="muted">Nothing in your library starts on {{ record.overhang_3prime }}.</p>{% endif %}
+        </div>
+        <div>
+            <h3>Backbones that take it</h3>
+            {% if joins.backbones %}<ul>{% for r in joins.backbones %}<li><a href="{{ request.script_root }}/backbone/{{ r.id }}">{{ r.name }}</a></li>{% endfor %}</ul>
+            {% else %}<p class="muted">No backbone in your library leaves {{ record.overhang_5prime }}/{{ record.overhang_3prime }}.</p>{% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if built_into %}
+<section class="card">
+    <h2>Built into</h2>
+    <ul>{% for r in built_into %}<li><a href="{{ request.script_root }}/{{ r.kind }}/{{ r.id }}">{{ r.name }}</a> <span class="muted small">{{ r.kind }}</span></li>{% endfor %}</ul>
+    <p class="note">A property of every part here, rather than a repair script: if a part turns out to be
+    stored wrongly, the constructs built from it are one click away.</p>
+</section>
+{% endif %}
+
+<section class="card">
+    <h2>Sequence</h2>
+    <pre class="sequence">{{ record.sequence }}</pre>
+    <p class="note">The rebuilt module hands a finished construct to the
+    <a href="{{ links.editor }}">Sequence Editor</a> for its map, its features and its SnapGene file,
+    rather than drawing and writing them a second time here.</p>
+</section>
+{% endblock %}

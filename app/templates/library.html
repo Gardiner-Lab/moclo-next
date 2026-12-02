@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Library · {{ name }}{% endblock %}
+{% block body %}
+<form class="filters" method="get" action="{{ request.script_root }}/">
+    <input type="search" name="q" value="{{ query }}" placeholder="Find a part, backbone or construct — a name, a person, a lab, or an overhang (GGAG)" autocomplete="off">
+    <div class="kinds">
+        {% for kind, label in [('part', 'Parts'), ('backbone', 'Backbones'), ('unit', 'Transcription units'), ('construct', 'Constructs')] %}
+        <label class="chip{% if kind in kinds and kinds|length < 4 %} on{% endif %}">
+            <input type="checkbox" name="kind" value="{{ kind }}" {% if kind in kinds and kinds|length < 4 %}checked{% endif %}>{{ label }}
+        </label>
+        {% endfor %}
+        <label class="chip{% if mine %} on{% endif %}"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %}>Only mine</label>
+        <label class="chip{% if lab %} on{% endif %}"><input type="checkbox" name="lab" value="1" {% if lab %}checked{% endif %}>Only my lab</label>
+    </div>
+    <button class="tt-btn" type="submit">Show</button>
+    {% if query or mine or lab or kinds|length < 4 %}<a class="tt-btn secondary" href="{{ request.script_root }}/">Clear</a>{% endif %}
+</form>
+
+<p class="count">{{ records|length }} record{{ '' if records|length == 1 else 's' }} you may see — parts, backbones, transcription units and constructs in one list.</p>
+
+{% if not records %}
+<p class="empty">Nothing matches. Either the library has no such record, or it belongs to a lab outside your chair group.</p>
+{% else %}
+<table class="records">
+    <thead><tr><th>Name</th><th>What it is</th><th>Level</th><th>Overhangs</th><th>Length</th><th>Lab</th><th>Added by</th><th>Why you see it</th></tr></thead>
+    <tbody>
+    {% for record in records %}
+    <tr>
+        <td><a href="{{ request.script_root }}/{{ record.kind }}/{{ record.id }}">{{ record.name }}</a></td>
+        <td><span class="tag" style="--tag: {{ record.colour }}">{{ record.type_label }}</span></td>
+        <td>{{ record.level }}</td>
+        <td class="mono">{% if record.overhang_5prime %}{{ record.overhang_5prime }} → {{ record.overhang_3prime }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num">{{ record.length }} bp</td>
+        <td>{{ record.lab or '—' }}</td>
+        <td>{{ record.shown_owner or '—' }}</td>
+        <td><span class="why why-{{ record.visible_because | replace(' ', '-') }}">{{ record.visible_because }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}

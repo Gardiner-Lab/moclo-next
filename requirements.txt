@@ -1,0 +1,7 @@
+# The whole module. The old tool needs BioPython, Pillow and cairosvg as well;
+# parsing moves to one reader and the drawing is inline SVG, so neither an image
+# library nor a sequence library is in the image for what this module does.
+Flask==3.0.3
+
+# Testing
+pytest==8.3.4

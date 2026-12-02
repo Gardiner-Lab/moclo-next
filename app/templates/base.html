@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ name }}{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ request.script_root }}/static/trellis/moclo.svg">
+    <link rel="stylesheet" href="{{ request.script_root }}/static/trellis/trellis.css?v={{ version }}">
+    <link rel="stylesheet" href="{{ request.script_root }}/static/css/library.css?v={{ version }}">
+</head>
+<body class="tt{% if embed %} embedded{% endif %}">
+{% if not embed %}
+<header class="tt-bar">
+    <a class="tt-home" href="{{ links.suite_home }}" title="All of Trellis Tools"><img src="{{ request.script_root }}/static/trellis/trellis.svg" alt=""><span>Trellis Tools</span></a>
+    <a class="tt-module" href="{{ request.script_root }}/"><img src="{{ request.script_root }}/static/trellis/moclo.svg" alt="">{{ name }}</a>
+    <nav class="tt-links">
+        <a href="{{ request.script_root }}/">Library</a>
+        <a href="{{ request.script_root }}/check">Check a part</a>
+        <a href="{{ request.script_root }}/about">About this rebuild</a>
+    </nav>
+    {% if person %}<span class="tt-user">{{ person.username }}{% if person.labs %} · {{ person.labs[0].lab }}{% endif %}{% if person.is_admin %} · admin{% endif %}</span>{% endif %}
+    <a class="tt-logout" href="{{ links.logout }}">Log out</a>
+</header>
+{% endif %}
+<p class="preview-note">
+    A rebuild, running beside the live MoClo tool and reading its library <strong>read-only</strong>.
+    Nothing here can change your data. <a href="{{ request.script_root }}/about">What is and is not here</a> ·
+    <a href="{{ links.old }}">the tool in use</a>
+</p>
+<main class="wrap">
+{% block body %}{% endblock %}
+</main>
+<footer class="foot">{{ name }} {{ version }}</footer>
+</body>
+</html>

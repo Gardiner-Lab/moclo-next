@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}About this rebuild · {{ name }}{% endblock %}
+{% block body %}
+<h1>MoClo, rebuilt to the suite's shape</h1>
+<p class="sub">Version {{ version }}, running beside the tool in use and reading its library read-only.</p>
+
+<section class="card">
+    <h2>Why</h2>
+    <p>MoClo is the oldest tool in Trellis Tools and the only one still built the way it was at the
+    start: <code>app/api/</code>, <code>app/models/</code> and <code>app/services/</code> layered over
+    two SQLite files, its own sign-in beside the suite's, and 37,400 lines in all. Every module written
+    since — the notebook, stocks, the map, booking — settled on something flatter: one
+    <code>db.py</code>, one <code>people.py</code> shared between them all, one module per thing the
+    lab has. This is MoClo in that shape.</p>
+</section>
+
+<section class="card">
+    <h2>What this module is made of</h2>
+    <table class="plain">
+        <tr><td><code>people.py</code></td><td>The suite's identity file, byte for byte what the notebook, stocks, map and booking use. Replaces <code>models/user.py</code> + <code>services/auth.py</code> + <code>api/auth.py</code> — about 975 lines.</td></tr>
+        <tr><td><code>db.py</code></td><td>One database. The old tool keeps <code>moclo.db</code> and <code>parts.db</code>, each with a <code>parts</code> table, only one of them live.</td></tr>
+        <tr><td><code>grammar.py</code></td><td>Every MoClo rule as data: enzymes, levels, part types, overhang arithmetic, what releases what, what joins what. Replaces <code>validation.py</code> + <code>compatibility.py</code> + <code>backbone_compatibility.py</code> — 1,278 lines that disagreed at the edges.</td></tr>
+        <tr><td><code>library.py</code></td><td>Who sees what, once. The Sequence Editor currently carries a second copy of this rule in <code>moclo_bridge.py</code>; here it is offered as <code>/api/visible</code> instead.</td></tr>
+        <tr><td><code>records.py</code></td><td>Parts, backbones, transcription units and constructs in one shape and one list.</td></tr>
+        <tr><td><code>diagram.py</code></td><td>The linear overhang diagram — the one drawing that is MoClo's own. Inline SVG, no image library in the container.</td></tr>
+    </table>
+</section>
+
+<section class="card">
+    <h2>What you can test right now</h2>
+    <ul>
+        <li>The <a href="{{ request.script_root }}/">library as one list</a>, with type filters, “only mine” and “only my lab”, searchable by name, person, lab <em>or</em> overhang.</li>
+        <li>Every record's page: its diagram, its Type IIS sites, what it is made of, what it joins to, and what was built from it.</li>
+        <li><strong>Why</strong> you can see each record — the chair-group rule, stated on every row rather than applied invisibly.</li>
+        <li><a href="{{ request.script_root }}/check">Check a part</a>: the write-time rules, asked without writing.</li>
+        <li><code>/api/records</code>, <code>/api/visible</code>, <code>/api/grammar</code>, <code>/api/check</code>.</li>
+    </ul>
+</section>
+
+<section class="card">
+    <h2>What is deliberately not here</h2>
+    <ul>
+        <li><strong>Writing anything.</strong> Uploads, assembly, admin. This runs against your real
+        library; read-only is the point of the preview, not a gap in the design.</li>
+        <li><strong>Circular maps and SnapGene export.</strong> They belong to the
+        <a href="{{ links.editor }}">Sequence Editor</a>, which already draws maps, reads features and
+        writes <code>.dna</code> files. 1,780 lines here did it a second time.</li>
+        <li><strong>The CRISPR Guide Designer.</strong> 3,180 lines of genome work in a cloning tool.
+        Off-target search wants indexed genomes and a costed job queue, which the Genome Browser built
+        for motif search. MoClo keeps only the cloning half: turning chosen guides into L0 modules.</li>
+        <li><strong>The protocol page.</strong> 2,205 lines of document, in a tool, when the notebook
+        has a protocol library and a MoClo SOP.</li>
+    </ul>
+</section>
+
+<section class="card">
+    <h2>The one thing that must happen first</h2>
+    <p><code>moclo.db</code>'s <code>users</code> table <em>is</em> the suite's account directory: the
+    notebook, stocks, the map, booking, the genome browser and the editor all read it through
+    <code>MOCLO_DATABASE_PATH</code>. MoClo cannot be rebuilt freely while it is also the suite's
+    plumbing. Moving <code>users</code> into <code>suite.db</code>, where labs, chair groups, display
+    names and who has left already live, is step one — and it is a suite release, not a MoClo one.
+    Display names then work everywhere; today only the notebook shows them.</p>
+</section>
+
+<section class="card">
+    <h2>What this module can see</h2>
+    <table class="plain">
+        {% for which, info in health.databases.items() %}
+        <tr><td><code>{{ which }}</code></td><td><code>{{ info.path }}</code> — {{ 'mounted' if info.present else 'not mounted' }}</td></tr>
+        {% endfor %}
+        {% for table, count in health.counts.items() %}
+        <tr><td>{{ table }}</td><td>{{ count if count is not none else '—' }}</td></tr>
+        {% endfor %}
+        <tr><td>one database</td><td>{{ 'yes' if health.one_database else 'no — reading the old tool’s two files, read-only' }}</td></tr>
+    </table>
+</section>
+
+<section class="card">
+    <h2>The grammar, as the module holds it</h2>
+    <table class="plain">
+        <thead><tr><th>Level</th><th>Cut out by</th><th>Must not contain</th></tr></thead>
+        {% for level in levels %}
+        <tr><td>{{ level.name }}</td><td>{{ level.enzyme }}</td><td>{{ level.forbids | join(', ') or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+    <table class="plain">
+        <thead><tr><th>Part type</th><th>Level</th></tr></thead>
+        {% for part_type in part_types %}
+        <tr><td><span class="tag" style="--tag: {{ part_type.colour }}">{{ part_type.label }}</span> <code>{{ part_type.type }}</code></td><td>{{ part_type.level }}</td></tr>
+        {% endfor %}
+    </table>
+</section>
+{% endblock %}

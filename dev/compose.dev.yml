@@ -1,0 +1,48 @@
+# The rebuilt MoClo module beside a running suite, for testing it against the real library.
+#
+#   docker compose -f dev/compose.dev.yml up -d --build
+#
+# Joins the suite's network, reads the live MoClo databases READ-ONLY and the suite's labs
+# and chair groups. The suite's proxy needs a /moclo2/ location (dev/nginx-location.conf).
+name: moclo-next-dev
+
+services:
+  moclo-next:
+    build: ..
+    image: moclo-next:local
+    container_name: moclo-next
+    volumes:
+      # The library the tool in use owns. Read-only: a rebuild in progress must not write to it.
+      - moclo-data:/moclo:ro
+      # Who is in which lab and chair group: the suite's.
+      - suite-data:/suite:ro
+    environment:
+      - URL_PREFIX=/moclo2
+      - MOCLO_DATABASE_PATH=/moclo/moclo.db
+      - PARTS_DATABASE_PATH=/moclo/parts.db
+      - SUITE_DATABASE_PATH=/suite/suite.db
+      - SUITE_HOME_URL=/
+      - SUITE_LOGIN_URL=/account/login
+      - SUITE_LOGOUT_URL=/account/logout
+      - EDITOR_URL=/editor
+      - NOTEBOOK_URL=/notebook
+      - STOCKS_URL=/stocks
+      # The tool this one would replace, for comparing the two side by side.
+      - MOCLO_URL=/
+    networks:
+      suite:
+        aliases: [moclo-next]
+    restart: unless-stopped
+
+volumes:
+  moclo-data:
+    external: true
+    name: gardiner-lab-suite_moclo-data
+  suite-data:
+    external: true
+    name: gardiner-lab-suite_suite-data
+
+networks:
+  suite:
+    external: true
+    name: gardiner-lab-suite_default
