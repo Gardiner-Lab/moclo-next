@@ -74,7 +74,7 @@ def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
         'type': part_type,
         'type_label': grammar.label(part_type) if kind == 'part' else _kind_label(kind),
         'colour': grammar.colour(part_type) if kind == 'part' else _kind_colour(kind),
-        'level': grammar.level_of(part_type, row['level'] if 'level' in row.keys() else None),
+        'level': _level(kind, part_type, row, sequence),
         'length': fragment_length,
         'overhang_5prime': (row['overhang_5prime'] if 'overhang_5prime' in row.keys() else '') or '',
         'overhang_3prime': (row['overhang_3prime'] if 'overhang_3prime' in row.keys() else '') or '',
@@ -85,6 +85,18 @@ def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
         'visible_because': why,
         'why_phrase': WHY_PHRASE.get(why, why),
     }
+
+
+def _level(kind: str, part_type, row, sequence: str) -> str:
+    """
+    A record's level. A backbone's is what it ACCEPTS, read from its own sites: the
+    `level` column is NULL for every backbone in this library, so trusting it labelled
+    the Level 2 acceptors "Level 0".
+    """
+    stored = row['level'] if 'level' in row.keys() else None
+    if kind == 'backbone' and not (stored or '').strip():
+        return grammar.acceptor_level(sequence) or '?'
+    return grammar.level_of(part_type, stored)
 
 
 def _as_kind(kind: str) -> str:

@@ -79,23 +79,49 @@ def grammar_table():
 @api.post('/check')
 def check():
     """
-    Would this part be accepted? The write-time rules, asked without writing —
-    paste a sequence and two overhangs and see what the module would say.
+    Would this part be accepted? The write-time rules, asked without writing.
+
+    Two different questions arrive here and they must not be answered the same way:
+
+      * a PART, when its overhangs are given — judge the sequence as it stands;
+      * a PLASMID, when they are not — the page invites one ("or a whole plasmid to
+        see what is released"), so judge the fragment the enzyme would release, not
+        the plasmid. Judging the plasmid called its flanking sites "internal sites
+        that the next assembly would cut to pieces", which is backwards: those sites
+        are what releases the part, and they are gone once it is released.
     """
     asked = request.get_json(silent=True) or {}
-    record = {'sequence': asked.get('sequence', ''),
-              'overhang_5prime': asked.get('overhang_5prime', ''),
-              'overhang_3prime': asked.get('overhang_3prime', ''),
-              'part_type': asked.get('part_type'), 'level': asked.get('level')}
+    sequence = asked.get('sequence', '')
+    five = (asked.get('overhang_5prime') or '').strip()
+    three = (asked.get('overhang_3prime') or '').strip()
+
     released = {}
     for enzyme in grammar.ENZYMES:
-        fragment = grammar.released_fragment(record['sequence'], enzyme)
+        fragment = grammar.released_fragment(sequence, enzyme)
         if fragment:
             released[enzyme] = {'length': len(fragment['sequence']),
                                 'overhang_5prime': fragment['overhang_5prime'],
                                 'overhang_3prime': fragment['overhang_3prime']}
-    return jsonify({'problems': grammar.problems(record),
-                    'sites': grammar.site_counts(record['sequence']),
+
+    judged_as = 'part'
+    judged = {'sequence': sequence, 'overhang_5prime': five, 'overhang_3prime': three,
+              'part_type': asked.get('part_type'), 'level': asked.get('level')}
+    if not (five or three) and released:
+        # The enzyme that releases the LARGEST fragment is the cloning enzyme here: a
+        # plasmid cut by two enzymes releases a part with one and a sliver with the other.
+        enzyme = max(released, key=lambda name: released[name]['length'])
+        fragment = grammar.released_fragment(sequence, enzyme)
+        judged_as = enzyme
+        judged = {'sequence': fragment['sequence'],
+                  'overhang_5prime': fragment['overhang_5prime'],
+                  'overhang_3prime': fragment['overhang_3prime'],
+                  'part_type': asked.get('part_type'), 'level': asked.get('level')}
+
+    return jsonify({'problems': grammar.problems(judged),
+                    'sites': grammar.site_counts(sequence),
+                    'judged_as': judged_as,
+                    'judged_length': len(grammar.clean(judged['sequence'])),
+                    'judged_overhangs': [judged['overhang_5prime'], judged['overhang_3prime']],
                     'released': released})
 
 

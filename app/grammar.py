@@ -91,6 +91,32 @@ def enzyme_for(level: str) -> Optional[str]:
     return LEVELS.get(level, {}).get('enzyme')
 
 
+def level_for_enzyme(enzyme: Optional[str]) -> Optional[str]:
+    """The level an enzyme cuts out: BsaI a Level 1 unit, BpiI a Level 0 part or Level 2."""
+    return next((level for level, info in LEVELS.items() if info['enzyme'] == enzyme), None)
+
+
+def acceptor_level(sequence: str) -> Optional[str]:
+    """
+    What level of insert a backbone takes, read from the backbone itself.
+
+    An acceptor is named for what it receives: one whose sites are BsaI accepts Level 1
+    transcription units, one whose sites are BpiI accepts Level 2. The old `backbones`
+    table has a `level` column and it is NULL for every backbone in this library, so
+    taking it at face value labelled every acceptor "Level 0" — including the L2 ones.
+    Deriving it from the sequence is both correct and in keeping with the rest: a
+    construct's Type IIS sites are re-derived every time too, never carried.
+    """
+    found = {enzyme for enzyme in ENZYMES if len(sites(sequence, enzyme, circular=True)) >= 2}
+    if found == {'BsaI'}:
+        return '1'
+    if found == {'BpiI'}:
+        return '2'
+    if found == {'BsmBI'}:
+        return 'M'
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Sites
 # ---------------------------------------------------------------------------

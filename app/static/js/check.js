@@ -32,11 +32,18 @@
 
     function render(answer) {
         const parts = [];
+        const onPlasmid = answer.judged_as && answer.judged_as !== 'part';
+        const about = onPlasmid
+            ? 'the ' + escape(answer.judged_length) + ' bp ' + escape(answer.judged_as) +
+              ' releases, <span class="mono">' + escape(answer.judged_overhangs[0]) + ' → ' +
+              escape(answer.judged_overhangs[1]) + '</span>'
+            : 'the sequence as given';
         if (answer.problems && answer.problems.length) {
-            parts.push('<h2>It would be refused</h2><ul>' +
+            parts.push('<h2>It would be refused</h2><p class="note">Judged on ' + about + '.</p><ul>' +
                 answer.problems.map(p => '<li>' + escape(p) + '</li>').join('') + '</ul>');
         } else {
-            parts.push('<h2>It would be accepted</h2><p class="muted">Every write-time rule passes.</p>');
+            parts.push('<h2>It would be accepted</h2><p class="muted">Every write-time rule passes, ' +
+                'judged on ' + about + '.</p>');
         }
         const sites = answer.sites || {};
         parts.push('<h2>Type IIS sites</h2><ul class="inline">' +

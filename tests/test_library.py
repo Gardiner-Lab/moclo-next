@@ -144,3 +144,33 @@ def test_health_needs_no_sign_in(client):
     answer = client.get('/health').get_json()
     assert answer['status'] == 'healthy'
     assert answer['reads']['counts']['parts'] == 6
+
+
+def test_a_pasted_plasmid_is_judged_on_what_it_releases_not_on_itself(client):
+    """
+    The check page invites a whole plasmid. Judging the plasmid as if it were the part
+    called its flanking sites "internal sites the next assembly would cut to pieces",
+    which is backwards: those sites are what release the part, and they are gone
+    afterwards.
+    """
+    plasmid = 'TTTTTTTTTTGGTCTCAGGAGATGAAACCCGGGTTTAATGTGAGACCTTTTTTTTTT'
+    answer = client.as_user('ann').post('/api/check', json={'sequence': plasmid}).get_json()
+    assert answer['judged_as'] == 'BsaI'
+    assert answer['judged_overhangs'] == ['GGAG', 'AATG']
+    assert answer['problems'] == [], 'the released fragment is a good part'
+    assert answer['sites']['BsaI'] == 2, 'the plasmid still reports its own sites'
+
+
+def test_a_part_given_with_its_overhangs_is_judged_as_it_stands(client):
+    answer = client.as_user('ann').post('/api/check', json={
+        'sequence': 'GGAGATGAAACGCT', 'overhang_5prime': 'GGAG',
+        'overhang_3prime': 'CGCT', 'part_type': 'Coding'}).get_json()
+    assert answer['judged_as'] == 'part'
+    assert answer['problems'] == []
+
+
+def test_the_count_names_what_is_actually_listed(client):
+    from app import records
+    assert records.listed_as(('backbone',)) == 'backbones'
+    assert records.listed_as(('part', 'unit')) == 'parts and transcription units'
+    assert 'in one list' in records.listed_as(records.KINDS)

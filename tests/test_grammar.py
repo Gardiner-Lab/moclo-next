@@ -87,3 +87,17 @@ def test_level_follows_the_part_type_when_not_stated():
     assert grammar.level_of('ExpressionCassette') == '1'
     assert grammar.level_of('Coding') == '0'
     assert grammar.level_of('Coding', 'Level 2') == '2'
+
+
+def test_a_backbones_level_is_what_it_accepts_read_from_its_own_sites():
+    """
+    Every backbone in the real library has a NULL `level` column, so trusting it
+    labelled the Level 2 acceptors "Level 0". An acceptor is named for what it
+    receives: BsaI sites take a Level 1 unit, BpiI sites take Level 2.
+    """
+    l1 = 'AAAA' + BSA + 'A' + 'GGAG' + 'TTTT' + 'CGCT' + 'T' + BSA_RC + 'AAAA'
+    assert grammar.acceptor_level(l1) == '1'
+    bpi, bpi_rc = 'GAAGAC', 'GTCTTC'
+    l2 = 'AAAA' + bpi + 'AA' + 'TGCC' + 'TTTT' + 'GGGA' + 'TT' + bpi_rc + 'AAAA'
+    assert grammar.acceptor_level(l2) == '2'
+    assert grammar.acceptor_level('ACGT' * 20) is None, 'no sites, no claim about the level'
