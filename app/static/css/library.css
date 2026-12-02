@@ -76,9 +76,16 @@ table.plain td, table.plain th { padding: .35rem .5rem; border-top: 1px solid va
     vertical-align: top; text-align: left; }
 table.plain td:first-child { white-space: nowrap; color: var(--tt-text); }
 
-form.check { display: grid; gap: .7rem; background: var(--tt-card); border: 1px solid var(--tt-border);
+form.attach, form.check { display: grid; gap: .7rem; background: var(--tt-card); border: 1px solid var(--tt-border);
     border-radius: var(--tt-radius-lg); padding: 1rem; margin: 0 0 1rem; }
-form.check label { display: grid; gap: .25rem; font-size: .82rem; color: var(--tt-muted); }
+form.attach label, form.check label { display: grid; gap: .25rem; font-size: .82rem; color: var(--tt-muted); }
+form.attach { margin-top: .8rem; padding: .9rem; background: var(--tt-sunk); border-style: dashed; }
+form.attach input[type=file], form.attach select {
+    padding: .4rem; border: 1px solid var(--tt-border); border-radius: var(--tt-radius);
+    background: var(--tt-card); font-size: .85rem; max-width: 34rem; }
+form.attach button { justify-self: start; }
+form.attach .note { margin-top: 0; }
+.row-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .9rem 0 0; }
 form.check textarea, form.check input, form.check select {
     font-family: var(--tt-mono); padding: .45rem .6rem; border: 1px solid var(--tt-border);
     border-radius: var(--tt-radius); background: var(--tt-bg); font-size: .85rem; }

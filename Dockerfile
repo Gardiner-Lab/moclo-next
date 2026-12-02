@@ -2,15 +2,17 @@ FROM python:3.12-slim
 
 WORKDIR /app
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
-COPY requirements.txt .
-# The two shared packages — dnakit (the sequence code) and trellis-common (who is signed
-# in, showing a file). While their repositories are not on GitHub yet they are built from
-# vendor/, which holds a copy of each; once they are published, vendor/ goes and the
-# git+https lines in requirements.txt install them by tag.
-COPY vendor/ ./vendor/
-RUN pip install --no-cache-dir ./vendor/dnakit ./vendor/trellis-common && \
-    pip install --no-cache-dir $(grep -v 'git+https' requirements.txt | grep -v '^#' | grep -v '^$' | tr '\n' ' ') && \
-    pip install --no-cache-dir gunicorn==23.0.0
+COPY requirements.txt requirements-shared.txt ./
+# The two shared packages, pinned by tag: dnakit (the sequence code — GenBank and SnapGene
+# in and out, restriction sites, digests) and trellis-common (who is signed in, their labs
+# and chair groups, showing a file). Nothing in this repository duplicates what is in them.
+# Installing them in their own pip call keeps a change to either a change to one line.
+# git is needed to fetch them, and is removed again so it is not in the running image.
+RUN apt-get update && apt-get install -y --no-install-recommends git && \
+    pip install --no-cache-dir -r requirements-shared.txt && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir gunicorn==23.0.0 && \
+    apt-get purge -y git && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 COPY app/ ./app/
 COPY tests/ ./tests/
 COPY pytest.ini .

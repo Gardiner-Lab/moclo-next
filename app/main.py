@@ -85,6 +85,7 @@ def create_app() -> Flask:
                                     lab_only=request.args.get('lab') == '1')
         return render_template('library.html', version=APP_VERSION, name=DISPLAY_NAME, person=person,
                                links=links(), records=found, kinds=kinds, all_kinds=records.KINDS,
+                               listed=records.listed_as(kinds),
                                query=request.args.get('q', ''), mine=request.args.get('mine') == '1',
                                lab=request.args.get('lab') == '1', grammar_levels=_levels(),
                                embed=request.args.get('embed') == '1')

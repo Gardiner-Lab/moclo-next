@@ -16,7 +16,7 @@
     {% if query or mine or lab or kinds|length < 4 %}<a class="tt-btn secondary" href="{{ request.script_root }}/">Clear</a>{% endif %}
 </form>
 
-<p class="count">{{ records|length }} record{{ '' if records|length == 1 else 's' }} you may see — parts, backbones, transcription units and constructs in one list.</p>
+<p class="count">{{ records|length }} record{{ '' if records|length == 1 else 's' }} you may see — {{ listed }}.</p>
 
 {% if not records %}
 <p class="empty">Nothing matches. Either the library has no such record, or it belongs to a lab outside your chair group.</p>
@@ -31,8 +31,10 @@
         <td>{{ record.level }}</td>
         <td class="mono">{% if record.overhang_5prime %}{{ record.overhang_5prime }} → {{ record.overhang_3prime }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="num">{% if record.size_is_plasmid %}<span title="{{ record.plasmid_name }}, the whole plasmid">{{ record.plasmid_length }} bp</span>
-            <span class="muted small">/ {{ record.length }}</span>{% else %}{{ record.length }} bp
-            <span class="muted small" title="no plasmid on record; this is the fragment">frag</span>{% endif %}</td>
+            <span class="muted small" title="the part itself, within that plasmid">/ {{ record.length }}</span>
+        {% elif record.kind == 'part' %}{{ record.length }} bp
+            <span class="muted small" title="no plasmid on record, so this is the released fragment, not what is in the tube">frag</span>
+        {% else %}{{ record.length }} bp{% endif %}</td>
         <td>{{ record.lab or '—' }}</td>
         <td>{{ record.shown_owner or '—' }}</td>
         <td><span class="why why-{{ record.visible_because | replace(' ', '-') }}">{{ record.visible_because }}</span></td>

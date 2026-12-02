@@ -24,6 +24,32 @@ from app import annotation, db, grammar, library, people, plasmids
 KINDS = ('part', 'backbone', 'unit', 'construct')
 
 
+# How a record's visibility is said in a sentence. The reason is shown on every record
+# because the chair-group rule is otherwise invisible, and a rule nobody can see is a rule
+# nobody can check.
+WHY_PHRASE = {
+    'yours': 'it is yours',
+    'your chair group': 'it belongs to your chair group',
+    'reference kit': 'it is a reference kit everyone can see',
+    'administrator': 'you are an administrator',
+    'no labs set up': 'this suite has no labs set up yet',
+    'not yours': 'it belongs to a lab outside your chair group',
+}
+
+# What to call a list of records, so the count says what is actually in it.
+KIND_PLURAL = {'part': 'parts', 'backbone': 'backbones', 'unit': 'transcription units',
+               'construct': 'constructs'}
+
+
+def listed_as(kinds) -> str:
+    named = [KIND_PLURAL[k] for k in KIND_PLURAL if k in kinds]
+    if len(named) == len(KIND_PLURAL):
+        return 'parts, backbones, transcription units and constructs in one list'
+    if len(named) == 1:
+        return named[0]
+    return ', '.join(named[:-1]) + ' and ' + named[-1]
+
+
 def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
          known: Optional[Dict[str, dict]] = None) -> dict:
     owner = viewer.owner_username(row['owner'] if 'owner' in row.keys() else None)
@@ -34,6 +60,7 @@ def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
     # beside it, because that is what assembly is about.
     plasmid = (known or {}).get(row['id'])
     fragment_length = len(grammar.clean(sequence))
+    why = viewer.why(_as_kind(kind), row['id'], row['owner'] if 'owner' in row.keys() else None)
     return {
         'id': row['id'],
         'kind': kind,
@@ -55,7 +82,8 @@ def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
         'shown_owner': people.shown(owner, names),
         'lab': (row['lab_source'] if 'lab_source' in row.keys() else None) or '',
         'created_at': (row['created_at'] if 'created_at' in row.keys() else None) or '',
-        'visible_because': viewer.why(_as_kind(kind), row['id'], row['owner'] if 'owner' in row.keys() else None),
+        'visible_because': why,
+        'why_phrase': WHY_PHRASE.get(why, why),
     }
 
 

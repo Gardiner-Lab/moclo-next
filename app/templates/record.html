@@ -9,7 +9,7 @@
     {% if record.plasmid_length %}<strong>{{ record.plasmid_name }} · {{ record.plasmid_length }} bp</strong>
     (part {{ record.length }} bp){% else %}part {{ record.length }} bp · <span class="muted">no plasmid on record</span>{% endif %} ·
     added by {{ record.shown_owner or 'unknown' }}{% if record.lab %} ({{ record.lab }}){% endif %}
-    · you see it because it is <strong>{{ record.visible_because }}</strong>
+    · you see it because <strong>{{ record.why_phrase }}</strong>
 </p>
 
 {% if record.problems %}
@@ -39,12 +39,18 @@
 
 <section class="card">
     <h2>Type IIS sites</h2>
+    {% if record.sites.values() | sum %}
     <div class="drawing">{{ sites | safe }}</div>
     <ul class="inline">
         {% for enzyme, count in record.sites.items() %}
         <li><strong>{{ enzyme }}</strong> {{ count }}</li>
         {% endfor %}
     </ul>
+    {% else %}
+    <p class="muted">None — no BsaI, BpiI or BsmBI site in these {{ record.length }} bp.
+    {% if record.kind == 'part' %}That is what a Level 0 part should look like: the sites that
+    release it belong to the plasmid around it, not to the part.{% endif %}</p>
+    {% endif %}
     <p class="note">A part is the fragment its enzyme releases, overhangs included. Sites inside a part
     at the level above it would cut it to pieces in the next reaction.</p>
 </section>

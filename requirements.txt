@@ -4,6 +4,5 @@ Flask==3.0.3
 # Testing
 pytest==8.3.4
 
-# The suite's two shared packages are in requirements-shared.txt, installed separately:
-# by tag once their repositories are published, from vendor/ until then. Keeping them out
-# of this file means one pip call per source and no filtering in the Dockerfile.
+# The suite's two shared packages are pinned in requirements-shared.txt, installed in
+# their own pip call so that a change to either is a visible change to one line.
