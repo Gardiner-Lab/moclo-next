@@ -12,8 +12,12 @@ services:
     image: moclo-next:local
     container_name: moclo-next
     volumes:
-      # The library the tool in use owns. Read-only: a rebuild in progress must not write to it.
-      - moclo-data:/moclo:ro
+      # The library the tool in use owns. Writable on the DEV suite only, and only once the
+      # lab says its data may be written: the plasmid-retention work has to write. A backup
+      # is taken first (see README.md). On anything but a dev suite, mount this :ro.
+      - moclo-data:/moclo
+      # The Sequence Editor's library, read-only: where a part's source plasmid comes from.
+      - editor-data:/editor:ro
       # Who is in which lab and chair group: the suite's.
       - suite-data:/suite:ro
     environment:
@@ -29,12 +33,17 @@ services:
       - STOCKS_URL=/stocks
       # The tool this one would replace, for comparing the two side by side.
       - MOCLO_URL=/
+      # The editor's library: a part's source plasmid is linked to a plasmid there.
+      - EDITOR_DATABASE_PATH=/editor/plasmid_editor.db
     networks:
       suite:
         aliases: [moclo-next]
     restart: unless-stopped
 
 volumes:
+  editor-data:
+    external: true
+    name: gardiner-lab-suite_editor-data
   moclo-data:
     external: true
     name: gardiner-lab-suite_moclo-data

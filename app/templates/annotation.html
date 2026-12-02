@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Annotation check · {{ name }}{% endblock %}
+{% block body %}
+<h1>Annotation check</h1>
+<p class="sub">Every assembled record you can see, against one rule: <strong>an annotation describes
+sequence that is there</strong> — the inserts, plus the backbone minus what was removed. This page
+reports; it changes nothing.</p>
+
+<section class="card">
+    <h2>What goes wrong, and why</h2>
+    <ul>
+        <li><strong>Kept through its own excision.</strong> The old assembly shifted the backbone's
+        features by the length the insert added, but never dropped the ones inside the region the
+        enzyme removed — so an acceptor's <code>lacZ</code> survives being replaced.</li>
+        <li><strong>The donor's backbone came too.</strong> Each part carried its <em>source
+        plasmid's</em> features — resistance marker, origin, primer sites — offset by the part's
+        position, so a three-part unit holds three copies of its donors' backbones.</li>
+        <li><strong>Never clipped or de-duplicated</strong>, and one feature type spelled three ways.</li>
+    </ul>
+    <p class="note">A feature only partly inside the kept sequence is dropped, not shortened: a promoter
+    half cut away is not a promoter, and clipping it would hide the fault instead of showing it.
+    Sequence that is still there keeps its annotation even when what it drove has gone.</p>
+</section>
+
+{% if not records %}
+<p class="empty">No assembled record you can see carries stored annotation.</p>
+{% else %}
+<p class="count">{{ totals.features }} features across {{ records|length }} records ·
+   <strong>{{ totals.past_end }}</strong> run past the end of their own sequence ·
+   <strong>{{ totals.repeated }}</strong> repeat a label already present.</p>
+<table class="records">
+    <thead><tr><th>Record</th><th>Length</th><th>Features</th><th>Past the end</th><th>Furthest</th><th>Repeated</th><th>What repeats</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+    <tr>
+        <td><a href="{{ request.script_root }}/{{ r.kind }}/{{ r.id }}">{{ r.name }}</a></td>
+        <td class="num">{{ r.length }} bp</td>
+        <td class="num">{{ r.features }}</td>
+        <td class="num">{% if r.past_end %}<strong class="bad-num">{{ r.past_end }}</strong>{% else %}0{% endif %}</td>
+        <td class="num">{% if r.furthest > r.length %}<strong class="bad-num">{{ r.furthest }} bp</strong>{% else %}{{ r.furthest }} bp{% endif %}</td>
+        <td class="num">{% if r.repeated %}<strong class="bad-num">{{ r.repeated }}</strong>{% else %}0{% endif %}</td>
+        <td class="small muted">{{ r.repeated_labels[:4] | join(', ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+<p class="note">Fixing this is a write, so it is not in this preview. The composer that produces the
+correct annotation is <code>app/annotation.py</code>, with the lacZ case and the donor-backbone case
+kept as tests.</p>
+{% endif %}
+{% endblock %}

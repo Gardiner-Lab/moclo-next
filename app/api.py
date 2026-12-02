@@ -11,18 +11,24 @@ Editor does today, in moclo_bridge.py).
     GET /api/records/<kind>/<id>     one record, what it is made of, what it joins
     GET /api/visible                 the ids this person may see, per kind
     GET /api/grammar                 enzymes, levels and part types, as data
+
+    POST   /api/parts/<id>/plasmid        attach the plasmid the part came out of
+    DELETE /api/parts/<id>/plasmid        take it off again
+    GET    /api/parts/<id>/plasmid.gb     the PLASMID as GenBank, part marked in it
+    GET    /api/parts/<id>/digest         what a test digest of the plasmid would give
 """
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
-from app import db, diagram, grammar, library, records
+from app import diagram, files, grammar, library, people, plasmids, records, sources
 
 api = Blueprint('api', __name__)
 
 
 @api.before_request
 def _need_signing_in():
-    if library.current().person is None and not db.one_database():
+    """The suite's proxy says who is signed in; nothing here answers without that."""
+    if people.current() is None:
         return jsonify({'error': 'Not signed in'}), 401
 
 
@@ -91,3 +97,126 @@ def check():
     return jsonify({'problems': grammar.problems(record),
                     'sites': grammar.site_counts(record['sequence']),
                     'released': released})
+
+
+# ---------------------------------------------------------------------------
+# The plasmid a part came out of
+# ---------------------------------------------------------------------------
+
+def _part_for(record_id: str):
+    """The part and the viewer, or a refusal: only someone who may see it may act on it."""
+    viewer = library.current()
+    record = records.one(viewer, 'part', record_id)
+    if record is None:
+        return None, None, (jsonify({'error': library.NOT_YOURS}), 404)
+    return viewer, record, None
+
+
+def _may_change(viewer, record) -> bool:
+    """
+    Whose part it is. Attaching a plasmid is a change to the record, so the same
+    people who may change it may do this: its contributor, someone who oversees
+    them, or an administrator. A reference kit is not edited by whoever can see it.
+    """
+    person = viewer.person
+    if person is None:
+        return False
+    return bool(person.is_admin or person.oversees(record.get('owner')))
+
+
+@api.post('/parts/<record_id>/plasmid')
+def attach_plasmid(record_id):
+    """
+    Keep the plasmid this part came out of: a GenBank file, or a sequence from
+    the Sequence Editor's library. It is stored only if the part's fragment
+    occurs in it exactly once — a matching name proves nothing.
+    """
+    viewer, record, refusal = _part_for(record_id)
+    if refusal:
+        return refusal
+    if not _may_change(viewer, record):
+        return jsonify({'error': 'Only the part’s own lab can attach its plasmid'}), 403
+    if not plasmids.writable():
+        return jsonify({'error': 'This installation is read-only'}), 503
+
+    uploaded = request.files.get('file')
+    if uploaded is not None and uploaded.filename:
+        try:
+            plasmid = files.read_plasmid(uploaded.filename, uploaded.read())
+        except files.Unreadable as exc:
+            return jsonify({'error': str(exc)}), 400
+        source = f'file: {uploaded.filename}'
+    else:
+        asked = request.get_json(silent=True) or request.form or {}
+        editor_id = (asked.get('editor_id') or '').strip()
+        if editor_id:
+            plasmid = sources.editor_plasmid(viewer, editor_id)
+            if plasmid is None:
+                return jsonify({'error': 'That sequence is not in the editor’s library, or is '
+                                         'not one you may open'}), 404
+            source = f'editor: {editor_id}'
+        elif asked.get('sequence'):
+            plasmid = {'name': asked.get('name') or 'pasted plasmid',
+                       'sequence': asked.get('sequence'),
+                       'circular': asked.get('circular', True), 'features': []}
+            source = 'pasted'
+        else:
+            return jsonify({'error': 'Send a GenBank file, an editor_id, or a sequence'}), 400
+
+    try:
+        kept = plasmids.attach(record, plasmid, by=viewer.username, source=source)
+    except plasmids.Refused as exc:
+        # The reason matters more than the refusal: it says what is wrong with
+        # the pairing, which is usually that it is the wrong plasmid.
+        return jsonify({'error': str(exc)}), 422
+    kept['name'] = plasmid['name']
+    return jsonify(kept), 201
+
+
+@api.delete('/parts/<record_id>/plasmid')
+def detach_plasmid(record_id):
+    viewer, record, refusal = _part_for(record_id)
+    if refusal:
+        return refusal
+    if not _may_change(viewer, record):
+        return jsonify({'error': 'Only the part’s own lab can change its plasmid'}), 403
+    plasmids.detach(record_id)
+    return jsonify({'detached': record_id})
+
+
+@api.get('/parts/<record_id>/plasmid.gb')
+def plasmid_genbank(record_id):
+    """
+    The PLASMID as GenBank, with the part marked inside it — not the fragment.
+    A download is for a test digest, a sequencing primer or a map, none of which
+    can be done with the fragment plus synthetic flanks.
+    """
+    viewer, record, refusal = _part_for(record_id)
+    if refusal:
+        return refusal
+    plasmid = plasmids.of(record_id)
+    if plasmid is None:
+        return jsonify({'error': 'No plasmid is on record for this part. Attach the plasmid it '
+                                 'came out of, and the download becomes the plasmid.'}), 404
+    marked = list(plasmid['features'])
+    if plasmid['fragment_at'] is not None:
+        marked.append({'type': 'misc_feature', 'label': f'{record["name"]} (the part)',
+                       'start': plasmid['fragment_at'],
+                       'end': plasmid['fragment_at'] + record['length'],
+                       'strand': plasmid['fragment_strand'], 'source': 'part'})
+    text = files.genbank(plasmid['name'], plasmid['sequence'], plasmid['circular'], marked,
+                         description=f'{plasmid["name"]}, the source plasmid of {record["name"]}')
+    return Response(text, mimetype='chemical/seq-na-genbank',
+                    headers={'Content-Disposition': f'attachment; filename="{plasmid["name"]}.gb"'})
+
+
+@api.get('/parts/<record_id>/digest')
+def plasmid_digest(record_id):
+    """What a test digest of the plasmid would give — impossible without the plasmid."""
+    viewer, record, refusal = _part_for(record_id)
+    if refusal:
+        return refusal
+    found = plasmids.digest(record_id)
+    if found is None:
+        return jsonify({'error': 'No plasmid is on record for this part'}), 404
+    return jsonify(found)

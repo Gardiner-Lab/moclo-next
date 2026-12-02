@@ -19,24 +19,36 @@ than as the tables they happen to live in.
 
 from typing import Dict, List, Optional
 
-from app import db, grammar, library, people
+from app import annotation, db, grammar, library, people, plasmids
 
 KINDS = ('part', 'backbone', 'unit', 'construct')
 
 
-def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer) -> dict:
+def _row(kind: str, row, names: Dict[str, str], viewer: library.Viewer,
+         known: Optional[Dict[str, dict]] = None) -> dict:
     owner = viewer.owner_username(row['owner'] if 'owner' in row.keys() else None)
     sequence = row['sequence'] if 'sequence' in row.keys() else ''
     part_type = row['part_type'] if 'part_type' in row.keys() else None
+    # The plasmid is the number people need: a test digest, a sequencing primer and a
+    # gel are all about the plasmid, not the fragment. The fragment's length stays
+    # beside it, because that is what assembly is about.
+    plasmid = (known or {}).get(row['id'])
+    fragment_length = len(grammar.clean(sequence))
     return {
         'id': row['id'],
         'kind': kind,
+        'plasmid': plasmid,
+        'plasmid_name': (plasmid or {}).get('name'),
+        'plasmid_length': (plasmid or {}).get('length'),
+        'fragment_length': fragment_length,
+        'size': (plasmid or {}).get('length') or fragment_length,
+        'size_is_plasmid': bool(plasmid),
         'name': row['name'],
         'type': part_type,
         'type_label': grammar.label(part_type) if kind == 'part' else _kind_label(kind),
         'colour': grammar.colour(part_type) if kind == 'part' else _kind_colour(kind),
         'level': grammar.level_of(part_type, row['level'] if 'level' in row.keys() else None),
-        'length': len(grammar.clean(sequence)),
+        'length': fragment_length,
         'overhang_5prime': (row['overhang_5prime'] if 'overhang_5prime' in row.keys() else '') or '',
         'overhang_3prime': (row['overhang_3prime'] if 'overhang_3prime' in row.keys() else '') or '',
         'owner': owner,
@@ -64,27 +76,28 @@ def all_records(viewer: library.Viewer, kinds=KINDS, query: str = '',
                 mine_only: bool = False, lab_only: bool = False) -> List[dict]:
     """Every record this person may see, newest first, filtered as asked."""
     names = people.display_names()
+    known = plasmids.summaries()
     found: List[dict] = []
     if 'part' in kinds:
         where = db.parts_live_in()
         rows = db.query('SELECT id, name, part_type, level, sequence, overhang_5prime, overhang_3prime, '
                         'lab_source, contributor AS owner, upload_date AS created_at '
                         'FROM parts ORDER BY upload_date DESC', (), where)
-        found += [_row('part', r, names, viewer) for r in rows]
+        found += [_row('part', r, names, viewer, known) for r in rows]
     if 'backbone' in kinds:
         rows = db.query('SELECT id, name, level, sequence, overhang_5prime, overhang_3prime, lab_source, '
                         'owner_id AS owner, created_at FROM backbones ORDER BY created_at DESC')
-        found += [_row('backbone', r, names, viewer) for r in rows]
+        found += [_row('backbone', r, names, viewer, known) for r in rows]
     if 'unit' in kinds:
         rows = db.query("SELECT id, name, level, assembled_sequence AS sequence, '' AS overhang_5prime, "
                         "'' AS overhang_3prime, owner_id AS owner, created_at FROM cassettes "
                         'ORDER BY created_at DESC')
-        found += [_row('unit', r, names, viewer) for r in rows]
+        found += [_row('unit', r, names, viewer, known) for r in rows]
     if 'construct' in kinds:
         rows = db.query("SELECT id, name, '2' AS level, assembled_sequence AS sequence, "
                         "'' AS overhang_5prime, '' AS overhang_3prime, owner_id AS owner, created_at "
                         'FROM final_plasmids ORDER BY created_at DESC')
-        found += [_row('construct', r, names, viewer) for r in rows]
+        found += [_row('construct', r, names, viewer, known) for r in rows]
 
     found = [r for r in found if r['visible_because'] != 'not yours']
     if query:
@@ -208,3 +221,43 @@ def compatible(viewer: library.Viewer, record: dict) -> Dict[str, List[dict]]:
     after = [r for r in same_level if grammar.joins(record, r)]
     backbones = [b for b in all_records(viewer, kinds=('backbone',)) if grammar.accepts(b, record)]
     return {'before': before, 'after': after, 'backbones': backbones}
+
+
+def stored_features(kind: str, record_id: str) -> List[dict]:
+    """The annotation a record carries as the old tool wrote it."""
+    import json
+    table, column, where = {
+        'part': ('parts', 'features', db.parts_live_in()),
+        'backbone': ('backbones', 'genbank_data', db.MAIN),
+        'unit': ('cassettes', 'parts_metadata', db.MAIN),
+        'construct': ('final_plasmids', 'features', db.MAIN),
+    }[kind]
+    if column not in db.columns(table, where):
+        return []
+    rows = db.query(f'SELECT {column} AS stored FROM {table} WHERE id = ?', (record_id,), where)
+    if not rows or not rows[0]['stored']:
+        return []
+    try:
+        found = json.loads(rows[0]['stored'])
+    except (ValueError, TypeError):
+        return []
+    return found if isinstance(found, list) else []
+
+
+def annotation_audit(viewer: library.Viewer) -> List[dict]:
+    """
+    Every assembled record this person can see, with what is wrong with its
+    annotation as stored. Read-only: it reports, it does not repair.
+    """
+    found = []
+    for kind in ('construct', 'unit'):
+        for record in all_records(viewer, kinds=(kind,)):
+            stored = stored_features(kind, record['id'])
+            if not stored:
+                continue
+            report = annotation.audit(stored, record['length'])
+            report.update({'id': record['id'], 'kind': kind, 'name': record['name'],
+                           'type_label': record['type_label']})
+            found.append(report)
+    found.sort(key=lambda r: (-(r['past_end'] + r['repeated']), r['name']))
+    return found

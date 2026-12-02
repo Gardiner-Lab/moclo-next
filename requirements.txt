@@ -2,6 +2,9 @@
 # parsing moves to one reader and the drawing is inline SVG, so neither an image
 # library nor a sequence library is in the image for what this module does.
 Flask==3.0.3
+# GenBank in and out. The suite already standardises on Biopython for this; a fourth
+# GenBank parser in this repository is the duplication the rebuild exists to remove.
+biopython==1.84
 
 # Testing
 pytest==8.3.4

@@ -84,3 +84,5 @@ form.check textarea, form.check input, form.check select {
     border-radius: var(--tt-radius); background: var(--tt-bg); font-size: .85rem; }
 form.check .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; }
 form.check button { justify-self: start; }
+
+.bad-num { color: var(--tt-danger); }

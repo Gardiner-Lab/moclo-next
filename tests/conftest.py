@@ -86,6 +86,8 @@ def app(tmp_path, monkeypatch):
                                        ('cat', 3, 'lab_lead', 1, '2026-01-01');
         INSERT INTO display_names VALUES ('ann', 'Ann Example');
         """)
+    monkeypatch.setenv('NEXT_DATABASE_PATH', str(tmp_path / 'next.db'))
+    monkeypatch.setenv('EDITOR_DATABASE_PATH', str(tmp_path / 'plasmid_editor.db'))
     monkeypatch.setenv('MOCLO_DATABASE_PATH', str(moclo))
     monkeypatch.setenv('PARTS_DATABASE_PATH', str(parts))
     monkeypatch.setenv('SUITE_DATABASE_PATH', str(suite))

@@ -22,7 +22,7 @@
 <p class="empty">Nothing matches. Either the library has no such record, or it belongs to a lab outside your chair group.</p>
 {% else %}
 <table class="records">
-    <thead><tr><th>Name</th><th>What it is</th><th>Level</th><th>Overhangs</th><th>Length</th><th>Lab</th><th>Added by</th><th>Why you see it</th></tr></thead>
+    <thead><tr><th>Name</th><th>What it is</th><th>Level</th><th>Overhangs</th><th>Size</th><th>Lab</th><th>Added by</th><th>Why you see it</th></tr></thead>
     <tbody>
     {% for record in records %}
     <tr>
@@ -30,7 +30,9 @@
         <td><span class="tag" style="--tag: {{ record.colour }}">{{ record.type_label }}</span></td>
         <td>{{ record.level }}</td>
         <td class="mono">{% if record.overhang_5prime %}{{ record.overhang_5prime }} → {{ record.overhang_3prime }}{% else %}<span class="muted">—</span>{% endif %}</td>
-        <td class="num">{{ record.length }} bp</td>
+        <td class="num">{% if record.size_is_plasmid %}<span title="{{ record.plasmid_name }}, the whole plasmid">{{ record.plasmid_length }} bp</span>
+            <span class="muted small">/ {{ record.length }}</span>{% else %}{{ record.length }} bp
+            <span class="muted small" title="no plasmid on record; this is the fragment">frag</span>{% endif %}</td>
         <td>{{ record.lab or '—' }}</td>
         <td>{{ record.shown_owner or '—' }}</td>
         <td><span class="why why-{{ record.visible_because | replace(' ', '-') }}">{{ record.visible_because }}</span></td>

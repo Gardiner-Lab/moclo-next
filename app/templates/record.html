@@ -5,7 +5,9 @@
 <h1>{{ record.name }}</h1>
 <p class="sub">
     <span class="tag" style="--tag: {{ record.colour }}">{{ record.type_label }}</span>
-    Level {{ record.level }} · {{ record.length }} bp ·
+    Level {{ record.level }} ·
+    {% if record.plasmid_length %}<strong>{{ record.plasmid_name }} · {{ record.plasmid_length }} bp</strong>
+    (part {{ record.length }} bp){% else %}part {{ record.length }} bp · <span class="muted">no plasmid on record</span>{% endif %} ·
     added by {{ record.shown_owner or 'unknown' }}{% if record.lab %} ({{ record.lab }}){% endif %}
     · you see it because it is <strong>{{ record.visible_because }}</strong>
 </p>
@@ -79,11 +81,72 @@
 </section>
 {% endif %}
 
+{% if record.kind == 'part' %}
 <section class="card">
-    <h2>Sequence</h2>
+    <h2>The plasmid it came out of</h2>
+    {% if plasmid %}
+    <table class="plain">
+        <tr><td>Plasmid</td><td><strong>{{ plasmid.name }}</strong> · {{ plasmid.sequence | length }} bp ·
+            {{ 'circular' if plasmid.circular else 'linear' }}</td></tr>
+        <tr><td>The part in it</td><td>{{ plasmid.fragment_at }}–{{ plasmid.fragment_at + record.length }}
+            {{ 'forward' if plasmid.fragment_strand > 0 else 'reverse' }} strand</td></tr>
+        <tr><td>Released by</td><td>{% if plasmid.enzyme %}<strong>{{ plasmid.enzyme }}</strong> — the sites
+            in this plasmid release exactly this part{% else %}<span class="muted">no enzyme in this plasmid
+            releases exactly this part; it is in there, but a digest will not give it</span>{% endif %}</td></tr>
+        <tr><td>Annotation</td><td>{{ plasmid.features | length }} features, as the plasmid has them</td></tr>
+        <tr><td>Where from</td><td>{{ plasmid.source }}{% if plasmid.added_by %}, by {{ plasmid.added_by }}{% endif %}</td></tr>
+    </table>
+    <p class="row-actions">
+        <a class="tt-btn" href="{{ request.script_root }}/api/parts/{{ record.id }}/plasmid.gb">Download the plasmid (GenBank)</a>
+        <a class="tt-btn secondary" href="{{ links.editor }}">Open the editor</a>
+    </p>
+    {% if digest %}
+    <h3>What a test digest would give</h3>
+    <table class="plain">
+        <thead><tr><th>Enzyme</th><th>Cuts</th><th>Fragments</th></tr></thead>
+        {% for enzyme, result in digest.digests.items() %}
+        <tr><td>{{ enzyme }}</td><td class="num">{{ result.cuts }}</td>
+            <td class="mono small">{{ result.fragments | join(' · ') if result.fragments else '—' }}</td></tr>
+        {% endfor %}
+    </table>
+    <p class="note">Off the whole plasmid, circular where the record says so — the question the old
+    records could not answer at all, because only the fragment was kept.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">No plasmid is on record. The old tool kept only the plasmid's name
+    {% if record.plasmid_id %}(<code>{{ record.plasmid_id }}</code>){% endif %} and discarded its
+    sequence, so sizes, downloads and digests here are about the {{ record.length }} bp fragment only.</p>
+    {% if may_change %}
+    <form class="attach" method="post" action="{{ request.script_root }}/api/parts/{{ record.id }}/plasmid"
+          enctype="multipart/form-data" id="attach">
+        <label>Attach the plasmid it came out of — a GenBank file
+            <input type="file" name="file" accept=".gb,.gbk,.genbank,.dna"></label>
+        {% if editor_plasmids %}
+        <label>…or a plasmid already in the Sequence Editor
+            <select name="editor_id">
+                <option value="">—</option>
+                {% for s in editor_plasmids %}
+                <option value="{{ s.id }}">{{ s.name }} ({{ s.length }} bp)</option>
+                {% endfor %}
+            </select></label>
+        {% endif %}
+        <button class="tt-btn" type="submit">Attach</button>
+        <p class="note">It is kept only if this part's sequence occurs in that plasmid exactly once.
+        A matching name proves nothing, so a name is not enough.</p>
+    </form>
+    <div id="attach-said" hidden></div>
+    <script src="{{ request.script_root }}/static/js/attach.js?v={{ version }}"></script>
+    {% endif %}
+    {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+    <h2>{% if plasmid %}The part's own sequence{% else %}Sequence{% endif %}</h2>
     <pre class="sequence">{{ record.sequence }}</pre>
-    <p class="note">The rebuilt module hands a finished construct to the
-    <a href="{{ links.editor }}">Sequence Editor</a> for its map, its features and its SnapGene file,
-    rather than drawing and writing them a second time here.</p>
+    <p class="note">This is the fragment the enzyme releases — what assembly reads. The plasmid above
+    is what a digest, a primer or a map is about. The rebuilt module hands a finished construct to the
+    <a href="{{ links.editor }}">Sequence Editor</a> for its map and its SnapGene file rather than
+    writing them a second time here.</p>
 </section>
 {% endblock %}

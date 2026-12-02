@@ -46,11 +46,15 @@ class PrefixMiddleware:
 
 
 def create_app() -> Flask:
-    from app import db, diagram, library, people, records
+    from app import db, diagram, library, people, plasmids, records, sources
     from app.api import api
 
     app = Flask(__name__)
+    app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024
     app.register_blueprint(api, url_prefix='/api')
+    # The module's own table, for the plasmid a part came out of. The old
+    # `parts` table is never altered: the tool the lab uses reads it.
+    plasmids.initialize()
 
     def links() -> dict:
         return {
@@ -98,12 +102,32 @@ def create_app() -> Flask:
             return render_template('missing.html', version=APP_VERSION, name=DISPLAY_NAME, person=person,
                                    links=links(), reason=library.NOT_YOURS), 404
         drawing = diagram.part(record) if kind == 'part' else diagram.chain(record['made_of'])
+        plasmid = plasmids.of(record_id) if kind == 'part' else None
         return render_template('record.html', version=APP_VERSION, name=DISPLAY_NAME, person=person,
                                links=links(), record=record, drawing=drawing,
+                               plasmid=plasmid,
+                               digest=plasmids.digest(record_id) if plasmid else None,
+                               may_change=bool(person and (person.is_admin
+                                                           or person.oversees(record.get('owner')))),
+                               editor_plasmids=sources.editor_plasmids(viewer, limit=50)
+                               if kind == 'part' else [],
                                sites=diagram.sites(record['sequence'],
                                                    circular=kind in ('backbone', 'construct')),
                                joins=records.compatible(viewer, record) if kind == 'part' else None,
                                built_into=records.built_from(viewer, record_id) if kind == 'part' else [],
+                               embed=request.args.get('embed') == '1')
+
+    @app.route('/annotation')
+    def annotation_page():
+        person, bounce = signed_in()
+        if bounce:
+            return bounce
+        found = records.annotation_audit(library.Viewer(person))
+        totals = {'features': sum(r['features'] for r in found),
+                  'past_end': sum(r['past_end'] for r in found),
+                  'repeated': sum(r['repeated'] for r in found)}
+        return render_template('annotation.html', version=APP_VERSION, name=DISPLAY_NAME, person=person,
+                               links=links(), records=found, totals=totals,
                                embed=request.args.get('embed') == '1')
 
     @app.route('/check')

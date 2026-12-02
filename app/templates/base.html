@@ -16,6 +16,7 @@
     <nav class="tt-links">
         <a href="{{ request.script_root }}/">Library</a>
         <a href="{{ request.script_root }}/check">Check a part</a>
+        <a href="{{ request.script_root }}/annotation">Annotation check</a>
         <a href="{{ request.script_root }}/about">About this rebuild</a>
     </nav>
     {% if person %}<span class="tt-user">{{ person.username }}{% if person.labs %} · {{ person.labs[0].lab }}{% endif %}{% if person.is_admin %} · admin{% endif %}</span>{% endif %}
