@@ -1,0 +1,10 @@
+# The suite's shared packages. Nothing in this repository duplicates what is in them.
+#
+# trellis-common: who is signed in, their labs and chair groups, showing a file. This
+#   module used to carry the sixth copy of people.py.
+# dnakit: the sequence code - GenBank and SnapGene in and out, restriction sites,
+#   digests, Golden Gate. Installed WITHOUT the primers extra, so no compiled extension.
+#
+# Until these repositories are on GitHub, the Dockerfile installs the copies in vendor/.
+trellis-common @ git+https://github.com/Gardiner-Lab/trellis-common@v1.0.0
+dnakit @ git+https://github.com/Gardiner-Lab/dnakit@v1.0.0

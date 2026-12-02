@@ -178,10 +178,27 @@ def test_a_genbank_file_is_read_with_its_features(app):
     assert [f['label'] for f in read['features']] == ['SmR']
 
 
-def test_a_snapgene_file_says_where_to_go_rather_than_a_third_copy_of_the_reader(app):
+def test_snapgene_files_round_trip_through_the_one_shared_reader(app):
+    """
+    This used to be refused with a message, because the suite had two hand-synchronised
+    copies of the SnapGene reader and a third would have made it worse. dnakit being its
+    own package means .dna is simply read here — and written, which Biopython cannot do.
+    """
+    whole = plasmid_holding(FRAGMENT)
+    data = files.snapgene('pTEST', whole, True,
+                          [{'type': 'CDS', 'label': 'SmR', 'start': 0, 'end': 9, 'strand': 1}])
+    read = files.read_plasmid('pTEST.dna', data)
+    assert read['sequence'] == whole
+    assert read['circular'] is True
+    assert 'SmR' in [f['label'] for f in read['features']]
+
+
+def test_a_file_of_several_sequences_is_refused_rather_than_one_being_picked(app):
+    one = files.genbank('pA', plasmid_holding(FRAGMENT), True, [])
+    two = files.genbank('pB', plasmid_holding(FRAGMENT), True, [])
     try:
-        files.read_plasmid('pTEST.dna', b'\x09\x00\x00\x00\x0eSnapGene')
+        files.read_plasmid('both.gb', (one + two).encode())
     except files.Unreadable as exc:
-        assert 'export the plasmid as GenBank' in str(exc)
+        assert 'holds 2 sequences' in str(exc)
     else:
-        raise AssertionError('.dna must not be read by a third copy of that reader')
+        raise AssertionError('which plasmid the part came from is not ours to guess')

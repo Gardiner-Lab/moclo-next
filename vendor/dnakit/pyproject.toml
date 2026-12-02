@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dnakit"
+version = "1.0.0"
+description = "DNA sequence editing and cloning toolkit for the Gardiner Lab tools"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "biopython>=1.84",
+]
+
+# Primer design (primers.py, bisulfite.py) needs primer3, which is a compiled
+# extension. A tool that only reads files or finds restriction sites should not
+# have to build it, so it is an extra rather than a dependency: the Sequence
+# Editor installs dnakit[primers], MoClo installs plain dnakit.
+[project.optional-dependencies]
+primers = ["primer3-py>=2.4.0"]
+dev = ["pytest>=8.3"]
+
+[tool.setuptools]
+packages = ["dnakit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

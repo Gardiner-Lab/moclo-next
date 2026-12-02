@@ -198,16 +198,37 @@ def plasmid_genbank(record_id):
     if plasmid is None:
         return jsonify({'error': 'No plasmid is on record for this part. Attach the plasmid it '
                                  'came out of, and the download becomes the plasmid.'}), 404
+    marked = _marked(plasmid, record)
+    text = files.genbank(plasmid['name'], plasmid['sequence'], plasmid['circular'], marked,
+                         description=f'{plasmid["name"]}, the source plasmid of {record["name"]}')
+    return Response(text, mimetype='chemical/seq-na-genbank',
+                    headers={'Content-Disposition': f'attachment; filename="{plasmid["name"]}.gb"'})
+
+
+@api.get('/parts/<record_id>/plasmid.dna')
+def plasmid_snapgene(record_id):
+    """The plasmid as a SnapGene file — dnakit writes them, which Biopython cannot."""
+    viewer, record, refusal = _part_for(record_id)
+    if refusal:
+        return refusal
+    plasmid = plasmids.of(record_id)
+    if plasmid is None:
+        return jsonify({'error': 'No plasmid is on record for this part'}), 404
+    data = files.snapgene(plasmid['name'], plasmid['sequence'], plasmid['circular'],
+                          _marked(plasmid, record))
+    return Response(data, mimetype='application/octet-stream',
+                    headers={'Content-Disposition': f'attachment; filename="{plasmid["name"]}.dna"'})
+
+
+def _marked(plasmid: dict, record: dict) -> list:
+    """The plasmid's features with the part marked inside it."""
     marked = list(plasmid['features'])
     if plasmid['fragment_at'] is not None:
         marked.append({'type': 'misc_feature', 'label': f'{record["name"]} (the part)',
                        'start': plasmid['fragment_at'],
                        'end': plasmid['fragment_at'] + record['length'],
                        'strand': plasmid['fragment_strand'], 'source': 'part'})
-    text = files.genbank(plasmid['name'], plasmid['sequence'], plasmid['circular'], marked,
-                         description=f'{plasmid["name"]}, the source plasmid of {record["name"]}')
-    return Response(text, mimetype='chemical/seq-na-genbank',
-                    headers={'Content-Disposition': f'attachment; filename="{plasmid["name"]}.gb"'})
+    return marked
 
 
 @api.get('/parts/<record_id>/digest')

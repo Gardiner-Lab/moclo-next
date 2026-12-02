@@ -1,10 +1,9 @@
-# The whole module. The old tool needs BioPython, Pillow and cairosvg as well;
-# parsing moves to one reader and the drawing is inline SVG, so neither an image
-# library nor a sequence library is in the image for what this module does.
+# Web framework
 Flask==3.0.3
-# GenBank in and out. The suite already standardises on Biopython for this; a fourth
-# GenBank parser in this repository is the duplication the rebuild exists to remove.
-biopython==1.84
 
 # Testing
 pytest==8.3.4
+
+# The suite's two shared packages are in requirements-shared.txt, installed separately:
+# by tag once their repositories are published, from vendor/ until then. Keeping them out
+# of this file means one pip call per source and no filtering in the Dockerfile.

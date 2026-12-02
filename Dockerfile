@@ -3,7 +3,13 @@ FROM python:3.12-slim
 WORKDIR /app
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && \
+# The two shared packages — dnakit (the sequence code) and trellis-common (who is signed
+# in, showing a file). While their repositories are not on GitHub yet they are built from
+# vendor/, which holds a copy of each; once they are published, vendor/ goes and the
+# git+https lines in requirements.txt install them by tag.
+COPY vendor/ ./vendor/
+RUN pip install --no-cache-dir ./vendor/dnakit ./vendor/trellis-common && \
+    pip install --no-cache-dir $(grep -v 'git+https' requirements.txt | grep -v '^#' | grep -v '^$' | tr '\n' ' ') && \
     pip install --no-cache-dir gunicorn==23.0.0
 COPY app/ ./app/
 COPY tests/ ./tests/
