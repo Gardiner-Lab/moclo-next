@@ -96,6 +96,50 @@ def level_for_enzyme(enzyme: Optional[str]) -> Optional[str]:
     return next((level for level, info in LEVELS.items() if info['enzyme'] == enzyme), None)
 
 
+def slot(sequence: str, enzyme: Optional[str] = None) -> Optional[dict]:
+    """
+    An acceptor's cloning slot: the window digestion cuts out, and the two 4 bp
+    scars the backbone keeps.
+
+    An acceptor's geometry is the mirror of a part's. A part sits between two
+    sites pointing INWARD at it, so `released_fragment` takes a forward site
+    and the reverse site after it. An acceptor carries, per slot, a REVERSE
+    site upstream and a FORWARD site downstream, both pointing outward at the
+    stuffer between them — so the same search runs off the end, wraps the
+    origin and hands back the retained backbone with its ends the wrong way
+    round. Asking `released_fragment` what a backbone releases returns
+    CGCT..GGAG where the insert must present GGAG..CGCT.
+
+    So the scars are read here instead: they lie OUTSIDE the two recognition
+    motifs, and they are what the insert's own overhangs must equal. Returns
+    {'enzyme', 'overhang_5prime', 'overhang_3prime', 'excise_start',
+    'excise_end'}, where the window is half-open and the product of assembly is
+
+        sequence[:excise_start] + insert_body + sequence[excise_end:]
+
+    with each scar present exactly once.
+    """
+    seq = clean(sequence)
+    for name in ([enzyme] if enzyme else list(ENZYMES)):
+        spacer = ENZYMES[name]['spacer']
+        length = len(ENZYMES[name]['site'])
+        found = sites(seq, name)
+        for upstream, downstream in zip(found, found[1:]):
+            if upstream['strand'] != '-' or downstream['strand'] != '+':
+                continue
+            five_at = upstream['at'] - spacer - OVERHANG_LENGTH
+            three_at = downstream['at'] + length + spacer
+            if five_at < 0 or three_at + OVERHANG_LENGTH > len(seq):
+                continue
+            five = seq[five_at:five_at + OVERHANG_LENGTH]
+            three = seq[three_at:three_at + OVERHANG_LENGTH]
+            if len(five) != OVERHANG_LENGTH or len(three) != OVERHANG_LENGTH:
+                continue
+            return {'enzyme': name, 'overhang_5prime': five, 'overhang_3prime': three,
+                    'excise_start': five_at + OVERHANG_LENGTH, 'excise_end': three_at}
+    return None
+
+
 def acceptor_level(sequence: str) -> Optional[str]:
     """
     What level of insert a backbone takes, read from the backbone itself.

@@ -50,6 +50,59 @@ CREATE TABLE IF NOT EXISTS parts (
 );
 CREATE INDEX IF NOT EXISTS parts_by_type ON parts (part_type);
 CREATE INDEX IF NOT EXISTS parts_by_overhangs ON parts (overhang_5prime, overhang_3prime);
+
+-- An acceptor. `level` is NOT stored: every backbone in the real library has it
+-- NULL, and trusting the column labelled every Level 2 acceptor "Level 0". A
+-- backbone is named for what it receives, and grammar.acceptor_level() reads
+-- that from its own sites, the way the Type IIS sites are re-derived rather
+-- than carried.
+CREATE TABLE IF NOT EXISTS backbones (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sequence TEXT NOT NULL,                   -- the whole circular acceptor
+    overhang_5prime TEXT,                     -- the scars it retains, read from its slot
+    overhang_3prime TEXT,
+    lab_source TEXT NOT NULL,
+    contributor TEXT NOT NULL,
+    features TEXT,
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+-- A transcription unit (Level 1) and a multigene construct (Level 2) differ in
+-- what they are made of, not in how they are stored, so one table holds both
+-- and `level` says which. The old schema had `cassettes` and `final_plasmids`
+-- with near-identical columns under different names.
+CREATE TABLE IF NOT EXISTS assemblies (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    level TEXT NOT NULL,                      -- '1' a unit, '2' a construct
+    sequence TEXT NOT NULL,                   -- what the assembly actually produces
+    circular INTEGER NOT NULL DEFAULT 1,
+    overhang_5prime TEXT,                     -- what the NEXT level releases from it
+    overhang_3prime TEXT,
+    backbone_id TEXT,
+    made_of TEXT NOT NULL,                    -- JSON list of the record ids that went in, in order
+    lab_source TEXT NOT NULL,
+    contributor TEXT NOT NULL,
+    features TEXT,                            -- composed by annotation.compose(), never inherited whole
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS assemblies_by_level ON assemblies (level);
+
+-- Why a record reads the way it does: who changed it, when, and what the module
+-- refused or rewrote. The old tool had no such table, so a part that had been
+-- repaired looked exactly like one that had always been right.
+CREATE TABLE IF NOT EXISTS record_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    note TEXT NOT NULL,
+    author TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS notes_by_record ON record_notes (kind, record_id);
 """
 
 _memory: Optional[sqlite3.Connection] = None
@@ -82,8 +135,47 @@ def connect(which: str = MAIN):
         conn.close()
 
 
+@contextmanager
+def writable():
+    """
+    The library, open for writing — only once this module owns its data.
+
+    While the rebuild runs beside the tool that owns the library, writing to it
+    is the one thing that could do real harm, so it is refused outright rather
+    than guarded by care. `MOCLO_ONE_DATABASE=1` is the switch that says the
+    data has been migrated and this module is now the owner; until it is set,
+    every write path raises ReadOnly and says why.
+
+    The schema is brought up to date on each open. It is all `IF NOT EXISTS`,
+    so this is how a column is added: edit SCHEMA, deploy. The old tool needed
+    a models/migrate_*.py per column.
+    """
+    if not one_database():
+        raise ReadOnly(
+            'This module reads the live library read-only while the original tool owns '
+            'it. Writing is enabled by MOCLO_ONE_DATABASE=1, once the data has been '
+            'migrated to this module.')
+    target = path(MAIN)
+    conn = sqlite3.connect(target, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys = ON')
+    try:
+        conn.executescript(SCHEMA)
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 class Missing(Exception):
     """The database is not mounted here."""
+
+
+class ReadOnly(Exception):
+    """A write was asked for while this module is still a read-only preview."""
 
 
 def query(sql: str, args=(), which: str = MAIN) -> List[sqlite3.Row]:

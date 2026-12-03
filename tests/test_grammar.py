@@ -101,3 +101,30 @@ def test_a_backbones_level_is_what_it_accepts_read_from_its_own_sites():
     l2 = 'AAAA' + bpi + 'AA' + 'TGCC' + 'TTTT' + 'GGGA' + 'TT' + bpi_rc + 'AAAA'
     assert grammar.acceptor_level(l2) == '2'
     assert grammar.acceptor_level('ACGT' * 20) is None, 'no sites, no claim about the level'
+
+
+def test_an_acceptors_scars_are_read_the_right_way_round():
+    """
+    An acceptor's geometry mirrors a part's: the reverse site comes first, so
+    released_fragment() wraps the origin and returns the retained backbone with
+    its ends swapped — CGCT..GGAG where the insert must present GGAG..CGCT.
+    grammar.slot() reads the scars that lie outside the two motifs instead.
+    """
+    acceptor = ('TTACGGCATG' + 'GGAG' + 'A' + BSA_RC + 'TGACTTGACT'
+                + BSA + 'A' + 'CGCT' + 'ATGCCGTATT')
+    found = grammar.slot(acceptor)
+    assert found['overhang_5prime'] == 'GGAG'
+    assert found['overhang_3prime'] == 'CGCT'
+    assert found['enzyme'] == 'BsaI'
+    # The window holds both recognition motifs and neither scar.
+    window = acceptor[found['excise_start']:found['excise_end']]
+    assert BSA in window and BSA_RC in window
+    assert acceptor[:found['excise_start']].endswith('GGAG')
+    assert acceptor[found['excise_end']:].startswith('CGCT')
+    # The mirror-image reading, kept here so the difference stays visible.
+    released = grammar.released_fragment(acceptor, 'BsaI', circular=True)
+    assert (released['overhang_5prime'], released['overhang_3prime']) == ('CGCT', 'GGAG')
+
+
+def test_a_sequence_with_no_slot_has_none():
+    assert grammar.slot('ACGT' * 30) is None
